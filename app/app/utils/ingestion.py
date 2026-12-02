@@ -1,6 +1,8 @@
 from app.utils.pdf_loader import load_documents
 from app.utils.chunker import chunk_text
 
+from app import services
+
 
 def ingest_documents() -> list[dict]:
     documents = load_documents()
@@ -24,3 +26,22 @@ def ingest_documents() -> list[dict]:
                 )
 
     return all_chunks
+
+
+def embed_documents() -> list[dict]:
+    chunks = ingest_documents()
+
+    if not chunks:
+        return []
+
+    texts = [chunk["content"] for chunk in chunks]
+
+    embeddings = services.generate_embeddings(texts)
+
+    if len(embeddings) != len(chunks):
+        raise ValueError("Number of embeddings does not match number of chunks.")
+
+    for chunk, embedding in zip(chunks, embeddings):
+        chunk["embedding"] = embedding
+
+    return chunks

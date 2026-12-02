@@ -9,12 +9,13 @@ class Settings(BaseSettings):
     openrouter_api_key: str
     openrouter_model: str
     api_version: str = "/v1"
-    openrouter_url: str
+    openrouter_base_url: str
     postgres_password: str
     database_url: str
     jwt_secret_key: str
     jwt_algorithm: str
     jwt_access_token_expire_minutes: int
+    openrouter_embedding_model: str
 
     model_config = SettingsConfigDict(env_file=".env")
 

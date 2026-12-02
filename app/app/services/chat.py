@@ -11,10 +11,7 @@ MAX_TOOL_ROUNDS = 3  # This is for defining the max number of times the model ca
 
 settings = get_settings()
 
-api_key = settings.openrouter_api_key
-model = settings.openrouter_model
-
-openrouter_url = settings.openrouter_url
+openrouter_url = settings.openrouter_base_url + "/chat/completions"
 
 
 def llm_chat(messages: list[dict], external_customer_id: str | None) -> dict:
@@ -27,7 +24,7 @@ def llm_chat(messages: list[dict], external_customer_id: str | None) -> dict:
         raise ValueError("OpenRouter configuration is missing")
 
     headers = {
-        "Authorization": f"Bearer {api_key}",
+        "Authorization": f"Bearer {settings.openrouter_api_key}",
         "Content-Type": "application/json",
     }
     conversation_messages = [
@@ -55,7 +52,7 @@ def llm_chat(messages: list[dict], external_customer_id: str | None) -> dict:
     for round_number in range(MAX_TOOL_ROUNDS + 1):
 
         payload = {
-            "model": model,
+            "model": settings.openrouter_model,
             "messages": conversation_messages,
             "temperature": 0.3,
             "tools": TRANSACTION_TOOLS,
