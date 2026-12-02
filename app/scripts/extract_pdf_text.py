@@ -1,18 +1,10 @@
-
 from pathlib import Path
 
 from pypdf import PdfReader
 
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-PDF_FILE = (
-    BASE_DIR
-    / "app"
-    / "knowledge_base"
-    / "documents"
-    / "transfer_faqs.pdf"
-)
+PDF_FILE = BASE_DIR / "app" / "knowledge_base" / "documents" / "transfer_faqs.pdf"
 
 
 def extract_text(pdf_path: Path) -> str:

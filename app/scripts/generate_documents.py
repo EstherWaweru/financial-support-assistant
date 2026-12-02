@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 from reportlab.lib import colors
@@ -11,7 +10,6 @@ from reportlab.platypus import (
     Paragraph,
     Spacer,
 )
-
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
