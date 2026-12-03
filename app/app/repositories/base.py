@@ -1,10 +1,22 @@
 import enum
 from types import SimpleNamespace
 
+from sqlalchemy import select
 from sqlalchemy.sql.elements import or_, and_
 from datetime import timezone
 from app.repositories.filter import Filter
-from typing import Any, Dict, Generic, List, Optional, Type, TypeVar, Union, Tuple
+from typing import (
+    Any,
+    Dict,
+    Generic,
+    List,
+    Optional,
+    Type,
+    TypeVar,
+    Union,
+    Tuple,
+    Sequence,
+)
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -167,3 +179,24 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
                     )
 
         return base_query
+
+    def search_similar(
+        self,
+        db: Session,
+        *,
+        embedding: list[float],
+        max_distance: float = 0.5,
+        limit: int = 3,
+        filters: Sequence[Any] = (),
+    ) -> list[tuple[ModelType, float]]:
+        distance = self.model.embedding.cosine_distance(embedding)  # type: ignore[attr-defined]
+
+        statement = (
+            select(self.model, distance.label("distance"))
+            .where(distance <= max_distance)
+            .where(*filters)
+            .order_by(distance)
+            .limit(limit)
+        )
+
+        return [(row[0], row.distance) for row in db.execute(statement)]
