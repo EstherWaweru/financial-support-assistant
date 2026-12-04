@@ -1,7 +1,22 @@
+"""
+Data ingestion pipeline which entails:
+i) Retrieving data from document, websource etc
+ii) Extract Text from data source
+iii) Chunk the text in tokens
+iv) Generate metadata
+v) Generate Embeddings
+vi) Store the embeddings in postgress using pgvector
+"""
+
 import requests
 
-
+from app.utils.pdf_loader import load_documents
+from app.utils.chunker import chunk_text
 from app.core.config import get_settings
+from sqlalchemy.orm import Session
+
+from app import schemas, repositories
+from app.utils.hashing import generate_content_hash
 
 settings = get_settings()
 
@@ -47,3 +62,87 @@ def generate_embeddings(texts: list[str]) -> list[list[float]]:
 def generate_embedding(text: str) -> list[float]:
     embeddings = generate_embeddings([text])
     return embeddings[0]
+
+
+def ingest_documents() -> list[dict]:
+    documents = load_documents()
+
+    all_chunks = []
+
+    for document in documents:
+        filename = document["filename"]
+
+        for page in document["pages"]:
+            chunks = chunk_text(page["text"])
+
+            for chunk_index, chunk in enumerate(chunks):
+                all_chunks.append(
+                    {
+                        "content": chunk,
+                        "content_hash": generate_content_hash(chunk),
+                        "source": filename,
+                        "source_type": "pdf",
+                        "title": filename.rsplit(".", 1)[0],
+                        "page_number": page["page_number"],
+                        "chunk_index": chunk_index,
+                        "metadata": {},
+                    }
+                )
+
+    return all_chunks
+
+
+def embed_documents(db: Session) -> list[dict]:
+    chunks = ingest_documents()  # Load documents,extract text and chunk the data
+
+    if not chunks:
+        return []
+
+    texts = [chunk["content"] for chunk in chunks]
+
+    embeddings = generate_embeddings(texts)  # generate embeddings
+
+    if len(embeddings) != len(chunks):
+        raise ValueError("Number of embeddings does not match number of chunks.")
+    data_chunks = []
+    for chunk, embedding in zip(chunks, embeddings):
+        chunk["embedding"] = embedding
+
+        data_chunks.append(
+            schemas.KnowledgeChunkCreate(
+                content=chunk["content"],
+                content_hash=chunk["content_hash"],
+                title=chunk.get("title"),
+                source=chunk["source"],
+                source_type=chunk["source_type"],
+                page_number=chunk.get("page_number"),
+                chunk_index=chunk["chunk_index"],
+                embedding=embedding,
+                metadata=chunk.get("metadata"),
+            )
+        )
+
+    repositories.knowledge_chunk.create_multi(
+        db=db, obj_in=data_chunks
+    )  # store chunk and embeddings
+
+    return len(chunks)
+
+
+def search_knowledge(db: Session, query: str) -> list[dict]:
+    query_embedding = generate_embedding(query)
+
+    results = repositories.knowledge_chunk.search_similar(
+        db=db, embedding=query_embedding
+    )
+
+    return [
+        {
+            "content": chunk.content,
+            "source": chunk.source,
+            "title": chunk.title,
+            "page_number": chunk.page_number,
+            "distance": float(distance),
+        }
+        for chunk, distance in results
+    ]
