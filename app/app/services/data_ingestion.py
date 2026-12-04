@@ -122,11 +122,11 @@ def embed_documents(db: Session) -> list[dict]:
             )
         )
 
-    repositories.knowledge_chunk.create_multi(
+    results = repositories.knowledge_chunk.create_multi(
         db=db, obj_in=data_chunks
     )  # store chunk and embeddings
 
-    return len(chunks)
+    return len(results)
 
 
 def search_knowledge(db: Session, query: str) -> list[dict]:
