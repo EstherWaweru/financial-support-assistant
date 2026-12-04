@@ -10,7 +10,7 @@ vi) Store the embeddings in postgress using pgvector
 
 import requests
 
-from app.utils.pdf_loader import load_documents
+from app.utils.pdf_loader import load_documents, load_document
 from app.utils.chunker import chunk_text
 from app.core.config import get_settings
 from sqlalchemy.orm import Session
@@ -92,6 +92,31 @@ def ingest_documents() -> list[dict]:
     return all_chunks
 
 
+def ingest_document(filename: str) -> list[dict]:
+    document = load_document(filename)
+
+    all_chunks = []
+
+    for page in document["pages"]:
+        chunks = chunk_text(page["text"])
+
+        for chunk_index, chunk in enumerate(chunks):
+            all_chunks.append(
+                {
+                    "content": chunk,
+                    "content_hash": generate_content_hash(chunk),
+                    "source": document["filename"],
+                    "source_type": "pdf",
+                    "title": filename.rsplit(".", 1)[0],
+                    "page_number": page["page_number"],
+                    "chunk_index": chunk_index,
+                    "metadata": {},
+                }
+            )
+
+    return all_chunks
+
+
 def embed_documents(db: Session) -> list[dict]:
     chunks = ingest_documents()  # Load documents,extract text and chunk the data
 
@@ -107,7 +132,6 @@ def embed_documents(db: Session) -> list[dict]:
     data_chunks = []
     for chunk, embedding in zip(chunks, embeddings):
         chunk["embedding"] = embedding
-
         data_chunks.append(
             schemas.KnowledgeChunkCreate(
                 content=chunk["content"],
@@ -117,16 +141,32 @@ def embed_documents(db: Session) -> list[dict]:
                 source_type=chunk["source_type"],
                 page_number=chunk.get("page_number"),
                 chunk_index=chunk["chunk_index"],
-                embedding=embedding,
+                embedding=chunk["embedding"],
                 metadata=chunk.get("metadata"),
             )
         )
-
-    results = repositories.knowledge_chunk.create_multi(
+    repositories.knowledge_chunk.create_multi(
         db=db, obj_in=data_chunks
     )  # store chunk and embeddings
+    return chunks
 
-    return len(results)
+
+def embed_document(filename: str) -> list[dict]:
+    chunks = ingest_document(filename)
+
+    if not chunks:
+        return []
+
+    texts = [chunk["content"] for chunk in chunks]
+    embeddings = generate_embeddings(texts)
+
+    if len(embeddings) != len(chunks):
+        raise ValueError("Number of embeddings does not match number of chunks.")
+
+    for chunk, embedding in zip(chunks, embeddings):
+        chunk["embedding"] = embedding
+
+    return chunks
 
 
 def search_knowledge(db: Session, query: str) -> list[dict]:
@@ -146,3 +186,37 @@ def search_knowledge(db: Session, query: str) -> list[dict]:
         }
         for chunk, distance in results
     ]
+
+
+def ingest_and_replace_document(db: Session, source: str) -> int:
+    chunks = embed_document(source)
+
+    if not chunks:
+        raise ValueError(f"No chunks found for document: {source}")
+
+    data_chunks = repositories.knowledge_chunk.get_multi(db=db, source=source)
+    if not data_chunks:
+        return {"message": "No chunks of the source found"}
+
+    repositories.knowledge_chunk.delete_multi(db=db, objs=data_chunks)
+
+    knowledge_chunks = [
+        schemas.KnowledgeChunkCreate(
+            content=chunk["content"],
+            content_hash=chunk["content_hash"],
+            title=chunk.get("title"),
+            source=chunk["source"],
+            source_type=chunk["source_type"],
+            page_number=chunk.get("page_number"),
+            chunk_index=chunk["chunk_index"],
+            embedding=chunk["embedding"],
+            metadata=chunk.get("metadata"),
+        )
+        for chunk in chunks
+    ]
+
+    results = repositories.knowledge_chunk.create_multi(
+        db=db, obj_in=knowledge_chunks
+    )  # store chunk and embeddings
+
+    return results
