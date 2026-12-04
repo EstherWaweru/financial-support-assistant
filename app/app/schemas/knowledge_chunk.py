@@ -4,6 +4,7 @@ from typing import Optional
 
 class KnowledgeChunkCreate(BaseModel):
     content: str
+    content_hash: str
     title: Optional[str] = None
     source: str
     source_type: str

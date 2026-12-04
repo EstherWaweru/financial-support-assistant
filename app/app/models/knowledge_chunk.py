@@ -54,3 +54,9 @@ class KnowledgeChunk(Base):
         JSON,
         nullable=True,
     )
+    content_hash: Mapped[str] = mapped_column(
+        String(64),
+        nullable=True,
+        unique=True,
+        index=True,
+    )
