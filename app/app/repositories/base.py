@@ -163,7 +163,7 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
         db.refresh(db_obj)
         return db_obj
 
-    def remove(self, db: Session, *, id: int) -> Optional[ModelType]:
+    def delete(self, db: Session, *, id: int) -> Optional[ModelType]:
         obj = db.query(self.model).get(id)
         db.delete(obj)
         db.flush()
@@ -200,3 +200,10 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
         )
 
         return [(row[0], row.distance) for row in db.execute(statement)]
+
+    def delete_multi(self, db: Session, *, objs: List[Any]) -> List[Any]:
+        if not objs:
+            return []
+        db.delete_all(objs)
+        db.flush()
+        return objs
