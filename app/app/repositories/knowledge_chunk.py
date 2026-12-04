@@ -28,7 +28,7 @@ class CRUDKnowledgeChunk(
             .on_conflict_do_nothing(index_elements=["content_hash"])
             .returning(self.model)
         )
-        return list(db.scalars(stmt))
+        return list(db.scalars(stmt).all())
 
 
 knowledge_chunk = CRUDKnowledgeChunk(KnowledgeChunk)

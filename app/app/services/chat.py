@@ -80,6 +80,10 @@ def llm_chat(
             json=payload,
             timeout=30.0,
         )
+        if not response.ok:
+            print("OpenRouter status:", response.status_code)
+            print("OpenRouter error:", response.text)
+            print("Retry after:", response.headers.get("Retry-After"))
 
         response.raise_for_status()
 

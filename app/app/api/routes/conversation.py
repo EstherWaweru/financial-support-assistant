@@ -33,7 +33,7 @@ def create_conversation(
     )
     # create message in db
     message_schema = schemas.MessageCreate(
-        role="User", content=request.message, conversation_id=conversation.id
+        role="user", content=request.message, conversation_id=conversation.id
     )
     repositories.message.create(db=db, obj_in=message_schema)
     try:
@@ -45,8 +45,26 @@ def create_conversation(
                 "content": request.message,
             }
         ]
+        # semantic search with embeddings in the db
+        results = services.search_knowledge(
+            db,
+            request.message,
+        )
+
+        context_parts = []
+
+        for result in results:
+            context_parts.append(
+                f"Source: {result['source']}\n"
+                f"Page: {result['page_number']}\n"
+                f"Content: {result['content']}"
+            )
+
+        context = "\n\n".join(context_parts)
         assistant_response = services.llm_chat(
-            messages=messages, external_customer_id=current_user.external_customer_id
+            messages=messages,
+            external_customer_id=current_user.external_customer_id,
+            context=context,
         )
 
     except Timeout:
@@ -135,7 +153,7 @@ def create_message(
 
     # Save the new user message
     message_schema = schemas.MessageCreate(
-        role="User", content=request.message, conversation_id=conversation.id
+        role="user", content=request.message, conversation_id=conversation.id
     )
     repositories.message.create(db=db, obj_in=message_schema)
     # Include the new message in the LLM context
@@ -146,9 +164,26 @@ def create_message(
         }
     )
     try:
+        # semantic search with embeddings in the db
+        results = services.search_knowledge(
+            db,
+            request.message,
+        )
+
+        context_parts = []
+
+        for result in results:
+            context_parts.append(
+                f"Source: {result['source']}\n"
+                f"Page: {result['page_number']}\n"
+                f"Content: {result['content']}"
+            )
+
+        context = "\n\n".join(context_parts)
         response = services.llm_chat(
             messages=messages,
             external_customer_id=current_user.external_customer_id,
+            context=context,
         )
     except Timeout:
         raise HTTPException(
@@ -337,5 +372,5 @@ def delete_conversation(
     )
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation is not found")
-    repositories.conversation.remove(db=db, id=conversation.id)
+    repositories.conversation.delete(db=db, id=conversation.id)
     return {"message": "Conversation deleted successfuly"}
