@@ -35,3 +35,15 @@ def load_documents() -> list[dict]:
         documents.append(document)
 
     return documents
+
+
+def load_document(filename: str) -> dict:
+    pdf_path = DOCUMENTS_DIR / filename
+
+    if not pdf_path.exists():
+        raise FileNotFoundError(f"Document not found: {filename}")
+
+    if pdf_path.suffix.lower() != ".pdf":
+        raise ValueError("Only PDF documents are supported.")
+
+    return extract_pdf_text(pdf_path)
