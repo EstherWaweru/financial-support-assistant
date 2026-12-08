@@ -50,6 +50,12 @@ def create_conversation(
             db,
             request.message,
         )
+        sources = [
+            {"source": source, "page_number": page_number}
+            for source, page_number in {
+                (result["source"], result["page_number"]) for result in results
+            }
+        ]
 
         context_parts = []
 
@@ -113,7 +119,9 @@ def create_conversation(
         db=db, db_obj=conversation, obj_in=conversation_schema
     )
     return schemas.ChatResponse(
-        response=assistant_response["response"], conversation_id=conversation.id
+        response=assistant_response["response"],
+        conversation_id=conversation.id,
+        sources=sources,
     )
 
 
@@ -169,6 +177,13 @@ def create_message(
             db,
             request.message,
         )
+
+        sources = [
+            {"source": source, "page_number": page_number}
+            for source, page_number in {
+                (result["source"], result["page_number"]) for result in results
+            }
+        ]
 
         context_parts = []
 
@@ -228,8 +243,7 @@ def create_message(
     )
     # Return the response
     return schemas.ChatResponse(
-        conversation_id=conversation_id,
-        response=response["response"],
+        conversation_id=conversation_id, response=response["response"], sources=sources
     )
 
 

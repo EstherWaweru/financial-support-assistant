@@ -13,6 +13,12 @@ class ChatRequest(BaseModel):
     conversation_id: Optional[UUID] = None
 
 
+class SourceReference(BaseModel):
+    source: str
+    page_number: int | None = None
+
+
 class ChatResponse(BaseModel):
     response: str
     conversation_id: UUID
+    sources: list[SourceReference] = Field(default_factory=list)
